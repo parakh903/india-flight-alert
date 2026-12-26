@@ -41,7 +41,10 @@ summary::-webkit-details-marker{display:none}
 .leg-box{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:4px;font-size:12px}
 .leg-line{display:flex;justify-content:space-between;gap:8px}
 .leg-line b{font-weight:600;color:var(--text)}
-.leg-line span{color:var(--mute)}
+.leg-line span{color:var(--mute);text-align:right}
+.sin-box{margin-top:6px;padding:7px 9px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-size:11.5px;display:grid;gap:3px}
+.sin-row{display:flex;justify-content:space-between;gap:8px}
+.sin-row span:first-child{color:var(--mute)}
 .pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:var(--card2);border:1px solid var(--line);color:var(--mute)}
 .pill.good{border-color:var(--good);color:var(--good);background:rgba(52,211,153,.08)}
 .meta-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
@@ -92,12 +95,63 @@ const HISTORY_TAB = "History Log";
 const gvizUrl = tab =>
   `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(tab)}&_=${Date.now()}`;
 
+// Known default segment schedules (used when sheet Notes doesn't spell out SIN transit times)
+const KNOWN_SCHEDULES = {
+  "SQ 242 + SQ 402": {
+    outLabel: "18:00 → 05:40+1",
+    outFlightMins: 8*60+15 + 5*60+35,
+    outLayMins: 2*60+20,
+    outTotalMins: 16*60+10,
+    sinArrOut: "00:15+1",
+    sinDepOut: "02:35+1",
+    sinLayOut: "2h 20m"
+  },
+  "SQ 403 + SQ 241": {
+    retLabel: "21:55 → 16:45+1",
+    retFlightMins: 5*60+45 + 7*60+30,
+    retLayMins: 1*60+5,
+    retTotalMins: 14*60+20,
+    sinArrRet: "06:10+1",
+    sinDepRet: "07:15+1",
+    sinLayRet: "1h 05m"
+  }
+};
+
 let latest = [], history = [], tab = "board", sort = "latestPrice", asc = true, routeFilter = "ALL";
 let shownIds = null, logLimit = 30, chart = null;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const money = n => (n === null || n === undefined || Number.isNaN(n)) ? "—" : "A$" + Math.round(n).toLocaleString("en-AU");
+
+function fmtMins(m) {
+  if (m === null || m === undefined || Number.isNaN(m) || m <= 0) return "—";
+  const h = Math.floor(m / 60);
+  const rem = Math.round(m % 60);
+  return `${h}h ${String(rem).padStart(2, "0")}m`;
+}
+
+function parseDurToMins(str) {
+  if (!str) return null;
+  const h = str.match(/(\d+)\s*h/i);
+  const m = str.match(/(\d+)\s*m/i);
+  if (!h && !m) return null;
+  return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0);
+}
+
+function parseClockToMins(clock) {
+  const m = String(clock || "").match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  return (+m[1]) * 60 + (+m[2]);
+}
+
+function diffClockMins(arr, dep) {
+  const a = parseClockToMins(arr), d = parseClockToMins(dep);
+  if (a === null || d === null) return null;
+  let diff = d - a;
+  if (diff < 0) diff += 1440;
+  return diff;
+}
 
 function fmtShortDate(s) {
   if (!s) return "";
@@ -107,11 +161,92 @@ function fmtShortDate(s) {
   return d.toLocaleDateString("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 }
 
-function parseNotesTimes(notes) {
-  const s = String(notes || "");
-  const outM = s.match(/Out\s+([0-9:+\-–]+(?:\s*\([^)]*\))?)/i);
-  const retM = s.match(/Ret\s+([0-9:+\-–]+(?:\s*\([^)]*\))?)/i);
-  return { out: outM ? outM[1].trim() : "", ret: retM ? retM[1].trim() : "" };
+function daysInIndia(f) {
+  const o = String(f.outboundDate || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const r = String(f.returnDate || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!o || !r) return null;
+  const d1 = Date.UTC(+o[1], +o[2] - 1, +o[3]);
+  const d2 = Date.UTC(+r[1], +r[2] - 1, +r[3]);
+  const days = Math.round((d2 - d1) / 86400000);
+  return days >= 0 ? days : null;
+}
+
+function enrichFlight(f) {
+  const notes = String(f.notes || "");
+  const airlineStr = String(f.airline || "");
+
+  // Extract Out / Ret times & durations from Notes
+  const outBlock = notes.match(/Out\s+([0-9:+\-–]+(?:\s*\([^)]*\))?)/i);
+  const retBlock = notes.match(/Ret\s+([0-9:+\-–]+(?:\s*\([^)]*\))?)/i);
+  const outLabel = outBlock ? outBlock[1].trim() : "";
+  const retLabel = retBlock ? retBlock[1].trim() : "";
+
+  const outDurMatch = outLabel.match(/\(([^)]+)\)/);
+  const retDurMatch = retLabel.match(/\(([^)]+)\)/);
+
+  // Extract optional SIN transit details from Notes if present, e.g. SIN 00:15-02:35 (2h 20m)
+  const sinOutArr = (notes.match(/SIN\s*arr(?:ival)?\s*([0-9:+\-–]+)/i) || [])[1] || "";
+  const sinOutDep = (notes.match(/SIN\s*dep(?:arture)?\s*([0-9:+\-–]+)/i) || [])[1] || "";
+  const sinOutLayMatch = notes.match(/Out\s*SIN\s*\(([^)]+)\)/i) || notes.match(/SIN\s*lay(?:over)?\s*([0-9hm\s]+)/i);
+
+  const sinRetArr = (notes.match(/Ret\s*SIN\s*arr\s*([0-9:+\-–]+)/i) || [])[1] || "";
+  const sinRetDep = (notes.match(/Ret\s*SIN\s*dep\s*([0-9:+\-–]+)/i) || [])[1] || "";
+
+  // Match known SQ pairs when present in airline string
+  const hasOutSQ = /SQ\s*242/i.test(airlineStr) && /SQ\s*402/i.test(airlineStr);
+  const hasRetSQ = /SQ\s*403/i.test(airlineStr) && /SQ\s*241/i.test(airlineStr);
+
+  const kOut = hasOutSQ ? KNOWN_SCHEDULES["SQ 242 + SQ 402"] : null;
+  const kRet = hasRetSQ ? KNOWN_SCHEDULES["SQ 403 + SQ 241"] : null;
+
+  const outTotalMins = parseDurToMins(outDurMatch?.[1]) ?? kOut?.outTotalMins ?? null;
+  const retTotalMins = parseDurToMins(retDurMatch?.[1]) ?? kRet?.retTotalMins ?? null;
+
+  const sinArrOut = sinOutArr || kOut?.sinArrOut || "";
+  const sinDepOut = sinOutDep || kOut?.sinDepOut || "";
+  const sinLayOutMins = parseDurToMins(sinOutLayMatch?.[1]) ?? diffClockMins(sinArrOut, sinDepOut) ?? kOut?.outLayMins ?? null;
+
+  const sinArrRet = sinRetArr || kRet?.sinArrRet || "";
+  const sinDepRet = sinRetDep || kRet?.sinDepRet || "";
+  const sinLayRetMins = diffClockMins(sinArrRet, sinDepRet) ?? kRet?.retLayMins ?? null;
+
+  const layoverTotalMins = (sinLayOutMins !== null || sinLayRetMins !== null)
+    ? (sinLayOutMins || 0) + (sinLayRetMins || 0)
+    : null;
+
+  const totalTimeMins = (outTotalMins !== null || retTotalMins !== null)
+    ? (outTotalMins || 0) + (retTotalMins || 0)
+    : null;
+
+  const outFlightMins = (outTotalMins !== null && sinLayOutMins !== null)
+    ? Math.max(0, outTotalMins - sinLayOutMins)
+    : (kOut?.outFlightMins ?? null);
+  const retFlightMins = (retTotalMins !== null && sinLayRetMins !== null)
+    ? Math.max(0, retTotalMins - sinLayRetMins)
+    : (kRet?.retFlightMins ?? null);
+  const flightDurationMins = (outFlightMins !== null || retFlightMins !== null)
+    ? (outFlightMins || 0) + (retFlightMins || 0)
+    : null;
+
+  const stayDays = daysInIndia(f);
+
+  return {
+    ...f,
+    outLabel: outLabel || kOut?.outLabel || "—",
+    retLabel: retLabel || kRet?.retLabel || "—",
+    sinArrOut,
+    sinDepOut,
+    sinLayOutText: sinLayOutMins !== null ? fmtMins(sinLayOutMins) : "—",
+    sinArrRet,
+    sinDepRet,
+    sinLayRetText: sinLayRetMins !== null ? fmtMins(sinLayRetMins) : "—",
+    outTotalMins,
+    retTotalMins,
+    totalTimeMins,
+    flightDurationMins,
+    layoverTotalMins,
+    stayDays
+  };
 }
 
 function parseNum(cell) {
@@ -145,7 +280,7 @@ function mapLatest(rows) {
   return rows.map(r => {
     const c = r.c || [];
     const str = i => (c[i]?.f ?? c[i]?.v ?? "").toString().trim();
-    return {
+    return enrichFlight({
       alertId: str(0),
       route: str(1),
       airline: str(2),
@@ -159,7 +294,7 @@ function mapLatest(rows) {
       lastUpdated: parseCellDate(c[10]),
       link: str(11),
       notes: str(12)
-    };
+    });
   }).filter(item => item.alertId || item.route || item.latestPrice !== null);
 }
 
@@ -208,22 +343,23 @@ function renderControls() {
       ${routes.map(r => `<option value="${esc(r)}"${r === routeFilter ? " selected" : ""}>${r === "ALL" ? `All routes (${latest.length})` : esc(r)}</option>`).join("")}
     </select>
     <select id="sortSel" aria-label="Sort flights">
-      <option value="latestPrice"${sort === "latestPrice" ? " selected" : ""}>Sort: Price ↑</option>
-      <option value="lowestPrice"${sort === "lowestPrice" ? " selected" : ""}>Sort: Lowest ↑</option>
-      <option value="priceChange"${sort === "priceChange" ? " selected" : ""}>Sort: Change</option>
-      <option value="outboundDate"${sort === "outboundDate" ? " selected" : ""}>Sort: Date</option>
-      <option value="lastUpdated"${sort === "lastUpdated" ? " selected" : ""}>Sort: Updated</option>
+      <option value="latestPrice"${sort === "latestPrice" ? " selected" : ""}>Sort: Price</option>
+      <option value="totalTimeMins"${sort === "totalTimeMins" ? " selected" : ""}>Sort: Total time</option>
+      <option value="flightDurationMins"${sort === "flightDurationMins" ? " selected" : ""}>Sort: Flight duration</option>
+      <option value="stayDays"${sort === "stayDays" ? " selected" : ""}>Sort: Days in India</option>
+      <option value="layoverTotalMins"${sort === "layoverTotalMins" ? " selected" : ""}>Sort: Layover duration</option>
+      <option value="lowestPrice"${sort === "lowestPrice" ? " selected" : ""}>Sort: Lowest price</option>
+      <option value="priceChange"${sort === "priceChange" ? " selected" : ""}>Sort: Price change</option>
+      <option value="outboundDate"${sort === "outboundDate" ? " selected" : ""}>Sort: Outbound date</option>
     </select>
+    <button id="dirBtn" title="Toggle sort direction">${asc ? "↑" : "↓"}</button>
   `;
 }
 
 function sortVal(f) {
-  if (sort === "latestPrice") return f.latestPrice ?? Infinity;
-  if (sort === "lowestPrice") return f.lowestPrice ?? Infinity;
-  if (sort === "priceChange") return f.priceChange ?? 0;
-  if (sort === "outboundDate") return f.outboundDate || "9999";
-  if (sort === "lastUpdated") return f.lastUpdated || "";
-  return 0;
+  const v = f[sort];
+  if (v === null || v === undefined || v === "") return Infinity;
+  return v;
 }
 
 function renderBoard() {
@@ -256,7 +392,6 @@ function renderBoard() {
     const chClass = ch < 0 ? "good" : ch > 0 ? "bad" : "mute";
     const pax = f.passengers || 4;
     const perPax = f.latestPrice !== null ? money(f.latestPrice / pax) + " ea" : "";
-    const times = parseNotesTimes(f.notes);
 
     const itemHist = history.filter(h => (f.alertId && h.alertId === f.alertId) || (!f.alertId && h.route === f.route))
       .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
@@ -273,17 +408,27 @@ function renderBoard() {
           </div>
           <div class="route-title">${esc(f.route || "Route")}${f.airline ? ` <span class="mute" style="font-weight:400">· ${esc(f.airline)}</span>` : ""}</div>
           <div class="leg-box">
-            <div class="leg-line"><b>Out · ${esc(fmtShortDate(f.outboundDate) || "—")}</b><span>${esc(times.out || "—")}</span></div>
-            <div class="leg-line"><b>Ret · ${esc(fmtShortDate(f.returnDate) || "—")}</b><span>${esc(times.ret || "—")}</span></div>
+            <div class="leg-line"><b>Out · ${esc(fmtShortDate(f.outboundDate) || "—")}</b><span>${esc(f.outLabel)}</span></div>
+            <div class="sin-box">
+              <div class="sin-row"><span>Going SIN</span><b>${esc(f.sinArrOut || "—")} arr · ${esc(f.sinDepOut || "—")} dep (${esc(f.sinLayOutText)} layover)</b></div>
+              <div class="sin-row"><span>Return SIN</span><b>${esc(f.sinArrRet || "—")} arr · ${esc(f.sinDepRet || "—")} dep (${esc(f.sinLayRetText)} layover)</b></div>
+            </div>
+            <div class="leg-line"><b>Ret · ${esc(fmtShortDate(f.returnDate) || "—")}</b><span>${esc(f.retLabel)}</span></div>
           </div>
           <div class="meta-row">
             <span class="pill">${pax} pax</span>
+            ${f.stayDays !== null ? `<span class="pill">${f.stayDays}d in India</span>` : ""}
+            ${f.totalTimeMins !== null ? `<span class="pill">Total ${fmtMins(f.totalTimeMins)}</span>` : ""}
             ${f.lowestPrice !== null ? `<span class="pill good">Low ${money(f.lowestPrice)}</span>` : ""}
             ${f.link ? `<a class="pill" href="${esc(f.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open alert ↗</a>` : ""}
           </div>
           <div class="tap-hint">Tap for details &amp; history ▾</div>
         </summary>
         <div class="details-box">
+          <div class="kv"><span>Total Elapsed (Out+Ret)</span><span>${fmtMins(f.totalTimeMins)}</span></div>
+          <div class="kv"><span>Flight Duration (Air)</span><span>${fmtMins(f.flightDurationMins)}</span></div>
+          <div class="kv"><span>Layover Duration (SIN)</span><span>${fmtMins(f.layoverTotalMins)}</span></div>
+          <div class="kv"><span>Days in India</span><span>${f.stayDays !== null ? f.stayDays + " days" : "—"}</span></div>
           <div class="kv"><span>Alert ID</span><span>${esc(f.alertId || "—")}</span></div>
           <div class="kv"><span>Previous Price</span><span>${money(f.previousPrice)}</span></div>
           <div class="kv"><span>Last Updated</span><span>${esc(f.lastUpdated || "—")}</span></div>
@@ -396,7 +541,7 @@ function render() {
 
 document.addEventListener("change", e => {
   if (e.target.id === "routeSel") { routeFilter = e.target.value; render(); }
-  if (e.target.id === "sortSel") { sort = e.target.value; asc = sort !== "lastUpdated"; render(); }
+  if (e.target.id === "sortSel") { sort = e.target.value; asc = sort !== "outboundDate" ? true : true; render(); }
 });
 
 document.addEventListener("click", e => {
@@ -404,6 +549,7 @@ document.addEventListener("click", e => {
   if (!b) return;
   const d = b.dataset;
   if (b.id === "refresh") return loadData();
+  if (b.id === "dirBtn") { asc = !asc; return render(); }
   if (d.tab) tab = d.tab;
   else if (d.more) logLimit += 30;
   else if (d.only) shownIds = new Set([d.only]);
