@@ -6,13 +6,13 @@
 <title>India Flight Alerts · SYD ↔ LKO</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#000;--card:#18181b;--card2:#202025;--line:#2f2f35;--text:#f4f4f5;--mute:#a1a1aa;--good:#34d399;--bad:#fb7185;--warn:#fbbf24;--accent:#60a5fa}
+:root{color-scheme:dark;--bg:#000;--card:#18181b;--card2:#202025;--line:#2f2f35;--text:#f4f4f5;--mute:#a1a1aa;--good:#34d399;--bad:#fb7185;--warn:#fbbf24;--cyan:#22d3ee;--lay:#facc15}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:760px;margin:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 12px calc(44px + env(safe-area-inset-bottom,0px))}
 h1{font-size:20px;margin:0;letter-spacing:-0.01em}
 h3{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--mute);margin:12px 0 6px}
-a{color:var(--accent);text-decoration:none}
+a{color:var(--cyan);text-decoration:none}
 a:hover{text-decoration:underline}
 .row{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
 .mute{color:var(--mute);font-size:12px}
@@ -38,11 +38,18 @@ summary{list-style:none;cursor:pointer}
 summary::-webkit-details-marker{display:none}
 .price{font-size:23px;font-weight:800;letter-spacing:-0.01em}
 .route-title{font-size:14px;font-weight:700;margin-top:4px}
-.leg-box{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:8px;font-size:12px}
-.leg-chain{font-weight:600;color:var(--text);line-height:1.4}
-.flybar{display:flex;height:14px;border-radius:5px;overflow:hidden;margin-top:4px;background:#27272a}
-.flybar i{display:block;background:var(--accent);border-right:1px solid #000}
-.flybar i.wait{background:repeating-linear-gradient(135deg,#52525b 0 4px,#27272a 4px 8px);font:600 9px/14px sans-serif;font-style:normal;text-align:center;color:#f4f4f5;overflow:hidden;white-space:nowrap}
+.leg-box{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:10px}
+.leg-hdr{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-bottom:4px;font-weight:600}
+.strip-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#09090b}
+.scell{padding:6px 4px;text-align:center;border-right:1px solid var(--line);min-width:0}
+.scell:last-child{border-right:none}
+.scell .d{font-size:10px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scell .p{font-size:11.5px;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scell .t{font-size:11.5px;font-weight:800;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scell .bar{height:8px;margin-top:5px;border-radius:2px;background:var(--cyan)}
+.scell.lay{background:rgba(250,204,21,.06)}
+.scell.lay .d,.scell.lay .p,.scell.lay .t{color:var(--lay)}
+.scell.lay .bar{background:repeating-linear-gradient(135deg,var(--lay) 0 4px,#854d0e 4px 8px)}
 .pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:var(--card2);border:1px solid var(--line);color:var(--mute)}
 .pill.good{border-color:var(--good);color:var(--good);background:rgba(52,211,153,.08)}
 .meta-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
@@ -81,7 +88,7 @@ details[open] .tap-hint{display:none}
   <div id="view"></div>
 
   <p class="mute" style="margin-top:14px">
-    AUD totals · Blue = flying, stripes = layover · Confirm 4.5–5h DEL buffer before booking.
+    AUD totals · Cyan = flying, yellow = layover · Confirm 4.5–5h DEL buffer before booking.
   </p>
 </main>
 
@@ -95,12 +102,28 @@ const gvizUrl = tab =>
 
 const KNOWN_SCHEDULES = {
   "SQ 242 + SQ 402": {
-    outAir1: 8*60+15, outLay: 2*60+20, outAir2: 5*60+35, outTotal: 16*60+10,
-    sinArrOut: "00:15 (+1)", sinDepOut: "02:35 (+1)", sinLayOut: "2h 20m", delArrOut: "05:40 (+1)"
+    outTotal: 16*60+10,
+    outCells: [
+      { d: "3 Jul", p: "Syd", t: "18:00", lay: false },
+      { d: "4 Jul", p: "Sin", t: "00:15", lay: false },
+      { d: "2h 20m", p: "layover", t: "2h 20m", lay: true },
+      { d: "4 Jul", p: "Sin", t: "02:35", lay: false },
+      { d: "4 Jul", p: "Del", t: "05:40", lay: false }
+    ],
+    outAir: 8*60+15 + 5*60+35,
+    outLay: 2*60+20
   },
   "SQ 403 + SQ 241": {
-    retAir1: 5*60+45, retLay: 1*60+5, retAir2: 7*60+30, retTotal: 14*60+20,
-    sinArrRet: "06:10 (+1)", sinDepRet: "07:15 (+1)", sinLayRet: "1h 05m", sydArrRet: "16:45 (+1)"
+    retTotal: 14*60+20,
+    retCells: [
+      { d: "17 Jul", p: "Del", t: "21:55", lay: false },
+      { d: "18 Jul", p: "Sin", t: "06:10", lay: false },
+      { d: "1h 05m", p: "layover", t: "1h 05m", lay: true },
+      { d: "18 Jul", p: "Sin", t: "07:15", lay: false },
+      { d: "18 Jul", p: "Syd", t: "16:45", lay: false }
+    ],
+    retAir: 5*60+45 + 7*60+30,
+    retLay: 1*60+5
   }
 };
 
@@ -118,20 +141,18 @@ function fmtMins(m) {
   return rem ? `${h}h ${rem}m` : `${h}h`;
 }
 
-function parseDurToMins(str) {
-  if (!str) return null;
-  const h = str.match(/(\d+)\s*h/i);
-  const m = str.match(/(\d+)\s*m/i);
-  if (!h && !m) return null;
-  return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0);
+function fmtDayMonth(s) {
+  const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return "";
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
 }
 
-function fmtShortDate(s) {
-  if (!s) return "";
-  const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return s;
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  return d.toLocaleDateString("en-AU", { timeZone: "UTC", day: "numeric", month: "short" }).toLowerCase();
+function addDaysLabel(s, add) {
+  const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return "";
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + add));
+  return d.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
 }
 
 function daysInIndia(f) {
@@ -142,70 +163,87 @@ function daysInIndia(f) {
   return days >= 0 ? days : null;
 }
 
-function timeBar(segments, totalMins) {
-  const denom = Math.max(totalMins || 0, segments.reduce((a, s) => a + s.mins, 0), 1);
-  return `<div class="flybar" aria-hidden="true">` + segments.map(s => {
-    const pct = Math.max(4, (s.mins / denom) * 100).toFixed(1);
-    const cls = s.wait ? ' class="wait"' : "";
-    const lbl = s.wait && pct >= 14 ? esc(s.label || "SIN") : "";
-    return `<i${cls} style="width:${pct}%" title="${esc(s.label || "")} ${fmtMins(s.mins)}">${lbl}</i>`;
-  }).join("") + `</div>`;
+function parseCellsFromNotes(notes, prefix, baseDate, isReturn) {
+  // Optional compact format in Notes:
+  // OutChain: Syd 18:00 -> Sin 00:15 (+1) [2h 20m] Sin 02:35 (+1) -> Del 05:40 (+1)
+  const re = new RegExp(prefix + "Chain:\s*([^|]+)", "i");
+  const m = String(notes || "").match(re);
+  if (!m) return null;
+  const parts = m[1].trim().split(/\s+->\s+|\s+/);
+  const layM = m[1].match(/\[([^\]]+)\]/);
+  const layStr = layM ? layM[1].trim() : "layover";
+  const tokens = m[1].replace(/\[[^\]]+\]/, " LAY ").trim().split(/\s+/);
+  // Expect: P1 T1 P2 T2 (+d) LAY P3 T3 (+d) P4 T4 (+d)
+  const items = [];
+  let i = 0;
+  while (i < tokens.length && items.length < 5) {
+    if (tokens[i] === "LAY") {
+      items.push({ d: layStr, p: "layover", t: layStr, lay: true });
+      i += 1;
+      continue;
+    }
+    const p = tokens[i++] || "";
+    const t = tokens[i++] || "";
+    let dOff = isReturn ? 0 : 0;
+    if (tokens[i] && /^\(\+?\d+\)$/.test(tokens[i])) {
+      dOff = parseInt(tokens[i].replace(/[^0-9-]/g, ""), 10) || 0;
+      i += 1;
+    }
+    items.push({ d: addDaysLabel(baseDate, dOff) || fmtDayMonth(baseDate), p, t, lay: false });
+  }
+  return items.length >= 2 ? items : null;
+}
+
+function renderStrip(title, totalLabel, cells) {
+  if (!cells || !cells.length) return "";
+  return `
+    <div>
+      <div class="leg-hdr"><span>${esc(title)}</span><span>${esc(totalLabel || "")}</span></div>
+      <div class="strip-grid">
+        ${cells.map(c => `
+          <div class="scell${c.lay ? " lay" : ""}">
+            <div class="d">${esc(c.d)}</div>
+            <div class="p">${esc(c.p)}</div>
+            <div class="t">${esc(c.t)}</div>
+            <div class="bar"></div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
 }
 
 function enrichFlight(f) {
   const notes = String(f.notes || "");
   const airlineStr = String(f.airline || "");
-  const outDateStr = fmtShortDate(f.outboundDate) || "out";
-  const retDateStr = fmtShortDate(f.returnDate) || "ret";
 
   const hasOutSQ = /SQ\s*242/i.test(airlineStr) && /SQ\s*402/i.test(airlineStr);
   const hasRetSQ = /SQ\s*403/i.test(airlineStr) && /SQ\s*241/i.test(airlineStr);
   const kOut = hasOutSQ ? KNOWN_SCHEDULES["SQ 242 + SQ 402"] : null;
   const kRet = hasRetSQ ? KNOWN_SCHEDULES["SQ 403 + SQ 241"] : null;
 
-  const outMatch = notes.match(/Out\s+([0-9:]+)[-–]([0-9:]+(?:\+\d)?)\s*\(([^)]+)\)/i);
-  const retMatch = notes.match(/Ret\s+([0-9:]+)[-–]([0-9:]+(?:\+\d)?)\s*\(([^)]+)\)/i);
+  const outCells = parseCellsFromNotes(notes, "Out", f.outboundDate, false) || (kOut ? kOut.outCells.map((c, idx) => {
+    if (c.lay) return c;
+    const off = idx === 0 ? 0 : 1;
+    return { ...c, d: addDaysLabel(f.outboundDate, off) || c.d };
+  }) : null);
 
-  const outTotalMins = parseDurToMins(outMatch?.[3]) ?? kOut?.outTotal ?? null;
-  const retTotalMins = parseDurToMins(retMatch?.[3]) ?? kRet?.retTotal ?? null;
+  const retCells = parseCellsFromNotes(notes, "Ret", f.returnDate, true) || (kRet ? kRet.retCells.map((c, idx) => {
+    if (c.lay) return c;
+    const off = idx === 0 ? 0 : 1;
+    return { ...c, d: addDaysLabel(f.returnDate, off) || c.d };
+  }) : null);
 
-  const outLayMins = kOut?.outLay ?? null;
-  const retLayMins = kRet?.retLay ?? null;
-
-  const outLine = kOut
-    ? `Syd 18:00 ${outDateStr} - sin ${kOut.sinArrOut} (layover ${kOut.sinLayOut}) sin ${kOut.sinDepOut} - del ${kOut.delArrOut}`
-    : (outMatch ? `Out ${outMatch[1]} ${outDateStr} - ${outMatch[2]} (${outMatch[3]})` : `${f.route || "Out"} · ${outDateStr}`);
-
-  const retLine = kRet
-    ? `Del 21:55 ${retDateStr} - sin ${kRet.sinArrRet} (layover ${kRet.sinLayRet}) sin ${kRet.sinDepRet} - syd ${kRet.sydArrRet}`
-    : (retMatch ? `Ret ${retMatch[1]} ${retDateStr} - ${retMatch[2]} (${retMatch[3]})` : `Ret · ${retDateStr}`);
-
-  const outSegs = kOut
-    ? [
-        { mins: kOut.outAir1, wait: false, label: "SYD-SIN" },
-        { mins: kOut.outLay, wait: true, label: `SIN ${kOut.sinLayOut}` },
-        { mins: kOut.outAir2, wait: false, label: "SIN-DEL" }
-      ]
-    : (outTotalMins ? [{ mins: outTotalMins, wait: false, label: "Out" }] : []);
-
-  const retSegs = kRet
-    ? [
-        { mins: kRet.retAir1, wait: false, label: "DEL-SIN" },
-        { mins: kRet.retLay, wait: true, label: `SIN ${kRet.sinLayRet}` },
-        { mins: kRet.retAir2, wait: false, label: "SIN-SYD" }
-      ]
-    : (retTotalMins ? [{ mins: retTotalMins, wait: false, label: "Ret" }] : []);
-
-  const flightDurationMins = ((kOut ? kOut.outAir1 + kOut.outAir2 : 0) + (kRet ? kRet.retAir1 + kRet.retAir2 : 0)) || null;
-  const layoverTotalMins = ((outLayMins || 0) + (retLayMins || 0)) || null;
+  const outTotalMins = kOut ? kOut.outTotal : null;
+  const retTotalMins = kRet ? kRet.retTotal : null;
+  const flightDurationMins = ((kOut ? kOut.outAir : 0) + (kRet ? kRet.retAir : 0)) || null;
+  const layoverTotalMins = ((kOut ? kOut.outLay : 0) + (kRet ? kRet.retLay : 0)) || null;
   const totalTimeMins = ((outTotalMins || 0) + (retTotalMins || 0)) || null;
 
   return {
     ...f,
-    outLine,
-    retLine,
-    outSegs,
-    retSegs,
+    outCells,
+    retCells,
     outTotalMins,
     retTotalMins,
     totalTimeMins,
@@ -355,14 +393,8 @@ function renderBoard() {
           </div>
           <div class="route-title">${esc(f.route || "Route")}${f.airline ? ` <span class="mute" style="font-weight:400">· ${esc(f.airline)}</span>` : ""}</div>
           <div class="leg-box">
-            <div>
-              <div class="leg-chain">${esc(f.outLine)}</div>
-              ${f.outSegs.length ? timeBar(f.outSegs, f.outTotalMins) : ""}
-            </div>
-            <div>
-              <div class="leg-chain">${esc(f.retLine)}</div>
-              ${f.retSegs.length ? timeBar(f.retSegs, f.retTotalMins) : ""}
-            </div>
+            ${renderStrip("Going", f.outTotalMins ? fmtMins(f.outTotalMins) : "", f.outCells)}
+            ${renderStrip("Return", f.retTotalMins ? fmtMins(f.retTotalMins) : "", f.retCells)}
           </div>
           <div class="meta-row">
             <span class="pill">${pax} pax</span>
