@@ -3,16 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>India Flight Alerts — SYD ↔ LKO (July 2027)</title>
+<title>India Flight Alerts · SYD ↔ LKO</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#000;--card:#18181b;--card2:#202025;--line:#2f2f35;--text:#f4f4f5;--mute:#a1a1aa;--good:#34d399;--bad:#fb7185;--warn:#fbbf24;--accent:#60a5fa}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-main{max-width:760px;margin:auto;padding:16px 12px 48px}
-h1{font-size:21px;margin:0;letter-spacing:-0.01em}
-h2{font-size:15px;margin:0 0 8px}
-h3{font-size:12px;text-transform:uppercase;letter-spacing:0.04em;color:var(--mute);margin:14px 0 6px}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:760px;margin:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(36px + env(safe-area-inset-bottom,0px))}
+h1{font-size:20px;margin:0;letter-spacing:-0.01em}
+h3{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--mute);margin:12px 0 6px}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
 .row{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
@@ -20,38 +19,45 @@ a:hover{text-decoration:underline}
 .good{color:var(--good)}
 .bad{color:var(--bad)}
 .warn{color:var(--warn)}
-button{font:inherit;font-weight:600;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
-button:hover{border-color:#52525b}
+button,select{font:inherit;font-weight:600;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer}
+button:hover,select:hover{border-color:#52525b}
 button.on{background:var(--good);border-color:var(--good);color:#052e16}
-.bar{display:flex;gap:6px;margin:10px 0;overflow-x:auto;padding-bottom:2px}
-.bar button{white-space:nowrap}
-.wrap{flex-wrap:wrap}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.stat .k{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:0.04em}
-.stat .v{font-size:20px;font-weight:800;margin-top:2px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:10px}
+select{font-size:12px;padding:6px 10px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+@media(min-width:540px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+.stat .k{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:0.04em}
+.stat .v{font-size:19px;font-weight:800;margin-top:2px}
+.controls{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:10px 0;flex-wrap:wrap}
+.tabs{display:flex;gap:6px}
+.tabs button{padding:6px 12px;font-size:13px}
+.filters{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 .card.best{border-color:var(--good)}
 summary{list-style:none;cursor:pointer}
 summary::-webkit-details-marker{display:none}
-.price{font-size:24px;font-weight:800}
-.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--card2);border:1px solid var(--line);color:var(--text)}
+.price{font-size:23px;font-weight:800;letter-spacing:-0.01em}
+.route-title{font-size:14px;font-weight:700;margin-top:4px}
+.leg-box{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:4px;font-size:12px}
+.leg-line{display:flex;justify-content:space-between;gap:8px}
+.leg-line b{font-weight:600;color:var(--text)}
+.leg-line span{color:var(--mute)}
+.pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:var(--card2);border:1px solid var(--line);color:var(--mute)}
 .pill.good{border-color:var(--good);color:var(--good);background:rgba(52,211,153,.08)}
-.pill.bad{border-color:var(--bad);color:var(--bad);background:rgba(251,113,133,.08)}
-.pill.warn{border-color:var(--warn);color:var(--warn);background:rgba(251,191,36,.08)}
-.meta-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+.meta-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
 .details-box{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .kv{display:flex;justify-content:space-between;gap:12px;font-size:12px;padding:3px 0}
 .kv span:first-child{color:var(--mute)}
 table{width:100%;border-collapse:collapse;font-size:12px}
 th{text-align:left;color:var(--mute);font-weight:600;padding:6px 4px 6px 0;border-bottom:1px solid var(--line)}
-td{padding:7px 4px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td{padding:6px 4px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
 th:last-child,td:last-child{text-align:right;white-space:nowrap}
 .chip{display:flex;gap:8px;align-items:center;margin-top:6px}
 .chip button[data-flip]{flex:1;display:flex;justify-content:space-between;gap:8px;text-align:left;font-size:12px}
 .chip.off button:first-of-type{opacity:.45;text-decoration:line-through}
 .dot{width:10px;height:10px;border-radius:5px;flex:none}
-.banner{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.35);border-radius:12px;padding:10px 12px;font-size:12px;margin:10px 0}
+.tap-hint{font-size:11px;color:var(--mute);margin-top:6px;text-align:right}
+details[open] .tap-hint{display:none}
 </style>
 </head>
 <body>
@@ -64,18 +70,21 @@ th:last-child,td:last-child{text-align:right;white-space:nowrap}
     <button id="refresh">Refresh</button>
   </div>
 
-  <div id="stats" class="grid"></div>
-  <div class="bar" id="tabs"></div>
+  <div id="stats" class="stats"></div>
+
+  <div class="controls">
+    <div class="tabs" id="tabs"></div>
+    <div class="filters" id="filters"></div>
+  </div>
+
   <div id="view"></div>
 
-  <p class="mute" style="margin-top:18px">
-    Data source: <b>india flight google alerts</b> Google Sheet (<code>Latest Fares</code> &amp; <code>History Log</code>).
-    Prices in AUD. Always confirm exact fare, baggage, and self-transfer buffers (min 4.5–5h at DEL) before booking.
+  <p class="mute" style="margin-top:14px">
+    Prices in AUD · Confirm baggage &amp; 4.5–5h DEL transfer buffer before booking.
   </p>
 </main>
 
 <script>
-// Connected directly to your "india flight google alerts" Google Sheet
 const SHEET_ID = "1zm_0e26YpZliAxsH0h05ia2IBLe9DyMyTjWEEUlloxo";
 const LATEST_TAB = "Latest Fares";
 const HISTORY_TAB = "History Log";
@@ -83,20 +92,27 @@ const HISTORY_TAB = "History Log";
 const gvizUrl = tab =>
   `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(tab)}&_=${Date.now()}`;
 
-const SORTS = {
-  latestPrice: "Latest Price",
-  lowestPrice: "Lowest Price",
-  priceChange: "Price Change",
-  outboundDate: "Outbound Date",
-  lastUpdated: "Last Updated"
-};
-
 let latest = [], history = [], tab = "board", sort = "latestPrice", asc = true, routeFilter = "ALL";
 let shownIds = null, logLimit = 30, chart = null;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const money = n => (n === null || n === undefined || Number.isNaN(n)) ? "—" : "A$" + Math.round(n).toLocaleString("en-AU");
+
+function fmtShortDate(s) {
+  if (!s) return "";
+  const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return s;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.toLocaleDateString("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+}
+
+function parseNotesTimes(notes) {
+  const s = String(notes || "");
+  const outM = s.match(/Out\s+([0-9:+\-–]+(?:\s*\([^)]*\))?)/i);
+  const retM = s.match(/Ret\s+([0-9:+\-–]+(?:\s*\([^)]*\))?)/i);
+  return { out: outM ? outM[1].trim() : "", ret: retM ? retM[1].trim() : "" };
+}
 
 function parseNum(cell) {
   if (!cell) return null;
@@ -165,16 +181,39 @@ function mapHistory(rows) {
 function renderStats() {
   const priced = latest.filter(f => f.latestPrice !== null);
   const best = priced.length ? Math.min(...priced.map(f => f.latestPrice)) : null;
-  const lowestEver = latest.filter(f => f.lowestPrice !== null).length
-    ? Math.min(...latest.filter(f => f.lowestPrice !== null).map(f => f.lowestPrice))
-    : null;
+  const lowVals = latest.filter(f => f.lowestPrice !== null).map(f => f.lowestPrice);
+  const lowestEver = lowVals.length ? Math.min(...lowVals) : null;
   const drops = latest.filter(f => f.priceChange !== null && f.priceChange < 0).length;
 
   $("stats").innerHTML = `
-    <div class="stat"><div class="k">Tracked Alerts</div><div class="v">${latest.length}</div></div>
+    <div class="stat"><div class="k">Tracked</div><div class="v">${latest.length}</div></div>
     <div class="stat"><div class="k">Best Latest</div><div class="v good">${money(best)}</div></div>
-    <div class="stat"><div class="k">Lowest Recorded</div><div class="v">${money(lowestEver)}</div></div>
-    <div class="stat"><div class="k">Recent Drops</div><div class="v ${drops ? "good" : ""}">${drops}</div></div>
+    <div class="stat"><div class="k">Lowest Ever</div><div class="v">${money(lowestEver)}</div></div>
+    <div class="stat"><div class="k">Drops</div><div class="v ${drops ? "good" : ""}">${drops}</div></div>
+  `;
+}
+
+function renderControls() {
+  $("tabs").innerHTML = [["board", "Flights"], ["history", "History"]]
+    .map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${v}</button>`).join("");
+
+  if (tab !== "board") {
+    $("filters").innerHTML = "";
+    return;
+  }
+
+  const routes = ["ALL", ...new Set(latest.map(f => f.route).filter(Boolean))];
+  $("filters").innerHTML = `
+    <select id="routeSel" aria-label="Filter route">
+      ${routes.map(r => `<option value="${esc(r)}"${r === routeFilter ? " selected" : ""}>${r === "ALL" ? `All routes (${latest.length})` : esc(r)}</option>`).join("")}
+    </select>
+    <select id="sortSel" aria-label="Sort flights">
+      <option value="latestPrice"${sort === "latestPrice" ? " selected" : ""}>Sort: Price ↑</option>
+      <option value="lowestPrice"${sort === "lowestPrice" ? " selected" : ""}>Sort: Lowest ↑</option>
+      <option value="priceChange"${sort === "priceChange" ? " selected" : ""}>Sort: Change</option>
+      <option value="outboundDate"${sort === "outboundDate" ? " selected" : ""}>Sort: Date</option>
+      <option value="lastUpdated"${sort === "lastUpdated" ? " selected" : ""}>Sort: Updated</option>
+    </select>
   `;
 }
 
@@ -188,7 +227,6 @@ function sortVal(f) {
 }
 
 function renderBoard() {
-  const routes = ["ALL", ...new Set(latest.map(f => f.route).filter(Boolean))];
   const priced = latest.filter(f => f.latestPrice !== null);
   const minPrice = priced.length ? Math.min(...priced.map(f => f.latestPrice)) : null;
 
@@ -200,36 +238,25 @@ function renderBoard() {
       return (asc ? 1 : -1) * (va - vb);
     });
 
-  let html = `
-    <div class="bar wrap">
-      ${routes.map(r => `<button data-route="${esc(r)}" class="${r === routeFilter ? "on" : ""}">${r === "ALL" ? `All Routes (${latest.length})` : esc(r)}</button>`).join("")}
-    </div>
-    <div class="bar wrap">
-      ${Object.entries(SORTS).map(([k, v]) => `<button data-sort="${k}" class="${k === sort ? "on" : ""}">${v}${k === sort ? (asc ? " ↑" : " ↓") : ""}</button>`).join("")}
-    </div>
-  `;
-
   if (!list.length) {
-    html += `
+    $("view").innerHTML = `
       <div class="card">
-        <b>No tracked flights in Latest Fares yet</b>
-        <p class="mute" style="margin:6px 0 0">
-          Add your first flight row to the <b>Latest Fares</b> tab in Google Sheets, or wait for your first Gmail alert labeled <code>FlightAlerts</code> to run through Apps Script.
-        </p>
+        <b>No tracked flights yet</b>
+        <p class="mute" style="margin:6px 0 0">Add a row to <b>Latest Fares</b> or label a Google Flights alert email with <code>FlightAlerts</code>.</p>
       </div>`;
-    $("view").innerHTML = html;
     return;
   }
 
-  html += list.map(f => {
+  $("view").innerHTML = list.map(f => {
     const isBest = minPrice !== null && f.latestPrice === minPrice;
     const ch = f.priceChange;
-    const chText = ch === null ? "No change data"
+    const chText = ch === null ? "Baseline"
       : ch === 0 ? "No change"
-      : (ch < 0 ? "Down " : "Up ") + money(Math.abs(ch));
+      : (ch < 0 ? "↓ " : "↑ ") + money(Math.abs(ch));
     const chClass = ch < 0 ? "good" : ch > 0 ? "bad" : "mute";
     const pax = f.passengers || 4;
-    const perPax = f.latestPrice !== null ? money(f.latestPrice / pax) + " / person" : "";
+    const perPax = f.latestPrice !== null ? money(f.latestPrice / pax) + " ea" : "";
+    const times = parseNotesTimes(f.notes);
 
     const itemHist = history.filter(h => (f.alertId && h.alertId === f.alertId) || (!f.alertId && h.route === f.route))
       .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
@@ -242,37 +269,35 @@ function renderBoard() {
               <span class="price">${money(f.latestPrice)}</span>
               ${perPax ? `<span class="mute" style="margin-left:6px">${esc(perPax)}</span>` : ""}
             </div>
-            <span class="${chClass}" style="font-weight:700">${chText}</span>
+            <span class="${chClass}" style="font-weight:700;font-size:12px">${chText}</span>
           </div>
-          <div style="margin-top:4px">
-            <b>${esc(f.route || "Route")}</b>
-            ${f.airline ? `<span class="mute"> · ${esc(f.airline)}</span>` : ""}
+          <div class="route-title">${esc(f.route || "Route")}${f.airline ? ` <span class="mute" style="font-weight:400">· ${esc(f.airline)}</span>` : ""}</div>
+          <div class="leg-box">
+            <div class="leg-line"><b>Out · ${esc(fmtShortDate(f.outboundDate) || "—")}</b><span>${esc(times.out || "—")}</span></div>
+            <div class="leg-line"><b>Ret · ${esc(fmtShortDate(f.returnDate) || "—")}</b><span>${esc(times.ret || "—")}</span></div>
           </div>
           <div class="meta-row">
-            ${f.outboundDate ? `<span class="pill">Out: ${esc(f.outboundDate)}</span>` : ""}
-            ${f.returnDate ? `<span class="pill">Ret: ${esc(f.returnDate)}</span>` : ""}
             <span class="pill">${pax} pax</span>
-            ${f.lowestPrice !== null ? `<span class="pill good">Low: ${money(f.lowestPrice)}</span>` : ""}
+            ${f.lowestPrice !== null ? `<span class="pill good">Low ${money(f.lowestPrice)}</span>` : ""}
+            ${f.link ? `<a class="pill" href="${esc(f.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open alert ↗</a>` : ""}
           </div>
+          <div class="tap-hint">Tap for details &amp; history ▾</div>
         </summary>
         <div class="details-box">
           <div class="kv"><span>Alert ID</span><span>${esc(f.alertId || "—")}</span></div>
           <div class="kv"><span>Previous Price</span><span>${money(f.previousPrice)}</span></div>
           <div class="kv"><span>Last Updated</span><span>${esc(f.lastUpdated || "—")}</span></div>
-          ${f.link ? `<div class="kv"><span>Google Flights</span><span><a href="${esc(f.link)}" target="_blank" rel="noopener">Open alert ↗</a></span></div>` : ""}
-          ${f.notes ? `<div class="kv"><span>Notes</span><span>${esc(f.notes)}</span></div>` : ""}
+          ${f.notes ? `<div class="kv"><span>Notes</span><span style="text-align:right">${esc(f.notes)}</span></div>` : ""}
           <h3>Alert History (${itemHist.length})</h3>
           ${itemHist.length ? `
             <table>
               ${itemHist.slice(0, 15).map(h => `<tr><td>${esc(h.timestamp)}</td><td class="mute">${esc(h.source || h.notes)}</td><td><b>${money(h.price)}</b></td></tr>`).join("")}
             </table>
-          ` : `<div class="mute">No history rows logged yet for this alert.</div>`}
+          ` : `<div class="mute">No history rows logged yet.</div>`}
         </div>
       </details>
     `;
   }).join("");
-
-  $("view").innerHTML = html;
 }
 
 function renderHistory() {
@@ -287,12 +312,12 @@ function renderHistory() {
 
   $("view").innerHTML = `
     <div class="card">
-      <div class="row"><b>Price History Chart</b><span class="mute">${history.length} total log entries</span></div>
-      <div style="height:260px;margin-top:8px"><canvas id="chart"></canvas></div>
+      <div class="row"><b>Price History</b><span class="mute">${history.length} entries</span></div>
+      <div style="height:240px;margin-top:8px"><canvas id="chart"></canvas></div>
     </div>
     ${keys.length ? `
       <div class="card">
-        <div class="row"><b>Series (${activeKeys.length}/${keys.length})</b><span><button data-set="all">Show All</button> <button data-set="top">Top 5</button></span></div>
+        <div class="row"><b>Series (${activeKeys.length}/${keys.length})</b><span><button data-set="all">All</button> <button data-set="top">Top 5</button></span></div>
         ${keys.map((k, i) => {
           const pts = history.filter(h => (h.alertId || h.route) === k);
           const last = pts.length ? pts[pts.length - 1].price : null;
@@ -308,13 +333,13 @@ function renderHistory() {
       <b>History Log</b>
       ${filteredLog.length ? `
         <table style="margin-top:6px">
-          <thead><tr><th>Timestamp</th><th>Alert / Route</th><th>Source</th><th>Price</th></tr></thead>
+          <thead><tr><th>Date</th><th>Alert</th><th>Source</th><th>Price</th></tr></thead>
           <tbody>
             ${filteredLog.slice(0, logLimit).map(h => `
               <tr>
                 <td>${esc(h.timestamp)}</td>
                 <td>${esc(h.alertId || h.route)}</td>
-                <td class="mute">${esc(h.source || "—")}${h.notes ? `<br>${esc(h.notes)}` : ""}</td>
+                <td class="mute">${esc(h.source || "—")}</td>
                 <td><b>${money(h.price)}</b></td>
               </tr>
             `).join("")}
@@ -365,10 +390,14 @@ function renderHistory() {
 
 function render() {
   renderStats();
-  $("tabs").innerHTML = [["board", "Tracked Flights"], ["history", "Price History"]]
-    .map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${v}</button>`).join("");
+  renderControls();
   tab === "board" ? renderBoard() : renderHistory();
 }
+
+document.addEventListener("change", e => {
+  if (e.target.id === "routeSel") { routeFilter = e.target.value; render(); }
+  if (e.target.id === "sortSel") { sort = e.target.value; asc = sort !== "lastUpdated"; render(); }
+});
 
 document.addEventListener("click", e => {
   const b = e.target.closest("button");
@@ -376,11 +405,9 @@ document.addEventListener("click", e => {
   const d = b.dataset;
   if (b.id === "refresh") return loadData();
   if (d.tab) tab = d.tab;
-  else if (d.route) routeFilter = d.route;
-  else if (d.sort) { asc = d.sort === sort ? !asc : true; sort = d.sort; }
   else if (d.more) logLimit += 30;
-  else if (d.only) { shownIds = new Set([d.only]); }
-  else if (d.flip) { shownIds.has(d.flip) ? shownIds.delete(d.flip) : shownIds.add(d.flip); }
+  else if (d.only) shownIds = new Set([d.only]);
+  else if (d.flip) shownIds.has(d.flip) ? shownIds.delete(d.flip) : shownIds.add(d.flip);
   else if (d.set) {
     const keys = [...new Set(history.map(h => h.alertId || h.route).filter(Boolean))];
     shownIds = d.set === "all" ? new Set(keys) : new Set(keys.slice(0, 5));
@@ -389,25 +416,25 @@ document.addEventListener("click", e => {
 });
 
 async function loadData() {
-  $("status").textContent = "Loading from Google Sheets…";
+  $("status").textContent = "Loading…";
   try {
     const [latestRes, histRes] = await Promise.all([
       fetch(gvizUrl(LATEST_TAB), { cache: "no-store" }),
       fetch(gvizUrl(HISTORY_TAB), { cache: "no-store" })
     ]);
-    if (!latestRes.ok || !histRes.ok) throw new Error("Make sure the Google Sheet is published to the web or set to Anyone with the link can view.");
+    if (!latestRes.ok || !histRes.ok) throw new Error("Check Sheet sharing (Anyone with link: Viewer).");
     const [latestText, histText] = await Promise.all([latestRes.text(), histRes.text()]);
     latest = mapLatest(parseGviz(latestText));
     history = mapHistory(parseGviz(histText));
     localStorage.setItem("indiaFlightAlertsCache", JSON.stringify({ latest, history, savedAt: new Date().toLocaleString("en-AU") }));
-    $("status").textContent = `Synced ${new Date().toLocaleString("en-AU")} · ${latest.length} flights, ${history.length} history logs`;
+    $("status").textContent = `Synced ${new Date().toLocaleString("en-AU")} · ${latest.length} flight${latest.length === 1 ? "" : "s"}`;
   } catch (err) {
     const cached = localStorage.getItem("indiaFlightAlertsCache");
     if (cached) {
       const c = JSON.parse(cached);
       latest = c.latest || [];
       history = c.history || [];
-      $("status").innerHTML = `<span class="warn">⚠ Showing cached data (${esc(c.savedAt)}) — ${esc(err.message)}</span>`;
+      $("status").innerHTML = `<span class="warn">⚠ Cached (${esc(c.savedAt)}) — ${esc(err.message)}</span>`;
     } else {
       $("status").innerHTML = `<span class="bad">Could not load sheet: ${esc(err.message)}</span>`;
     }
