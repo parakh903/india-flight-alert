@@ -9,7 +9,7 @@
 :root{color-scheme:dark;--bg:#000;--card:#18181b;--card2:#202025;--line:#2f2f35;--text:#f4f4f5;--mute:#a1a1aa;--good:#34d399;--bad:#fb7185;--warn:#fbbf24;--accent:#60a5fa}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
-main{max-width:760px;margin:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(36px + env(safe-area-inset-bottom,0px))}
+main{max-width:760px;margin:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 12px calc(44px + env(safe-area-inset-bottom,0px))}
 h1{font-size:20px;margin:0;letter-spacing:-0.01em}
 h3{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--mute);margin:12px 0 6px}
 a{color:var(--accent);text-decoration:none}
@@ -38,16 +38,14 @@ summary{list-style:none;cursor:pointer}
 summary::-webkit-details-marker{display:none}
 .price{font-size:23px;font-weight:800;letter-spacing:-0.01em}
 .route-title{font-size:14px;font-weight:700;margin-top:4px}
-.leg-box{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:4px;font-size:12px}
-.leg-line{display:flex;justify-content:space-between;gap:8px}
-.leg-line b{font-weight:600;color:var(--text)}
-.leg-line span{color:var(--mute);text-align:right}
-.sin-box{margin-top:6px;padding:7px 9px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-size:11.5px;display:grid;gap:3px}
-.sin-row{display:flex;justify-content:space-between;gap:8px}
-.sin-row span:first-child{color:var(--mute)}
+.leg-box{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:8px;font-size:12px}
+.leg-chain{font-weight:600;color:var(--text);line-height:1.4}
+.flybar{display:flex;height:14px;border-radius:5px;overflow:hidden;margin-top:4px;background:#27272a}
+.flybar i{display:block;background:var(--accent);border-right:1px solid #000}
+.flybar i.wait{background:repeating-linear-gradient(135deg,#52525b 0 4px,#27272a 4px 8px);font:600 9px/14px sans-serif;font-style:normal;text-align:center;color:#f4f4f5;overflow:hidden;white-space:nowrap}
 .pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:var(--card2);border:1px solid var(--line);color:var(--mute)}
 .pill.good{border-color:var(--good);color:var(--good);background:rgba(52,211,153,.08)}
-.meta-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
+.meta-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
 .details-box{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .kv{display:flex;justify-content:space-between;gap:12px;font-size:12px;padding:3px 0}
 .kv span:first-child{color:var(--mute)}
@@ -83,7 +81,7 @@ details[open] .tap-hint{display:none}
   <div id="view"></div>
 
   <p class="mute" style="margin-top:14px">
-    Prices in AUD · Confirm baggage &amp; 4.5–5h DEL transfer buffer before booking.
+    AUD totals · Blue = flying, stripes = layover · Confirm 4.5–5h DEL buffer before booking.
   </p>
 </main>
 
@@ -95,25 +93,14 @@ const HISTORY_TAB = "History Log";
 const gvizUrl = tab =>
   `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(tab)}&_=${Date.now()}`;
 
-// Known default segment schedules (used when sheet Notes doesn't spell out SIN transit times)
 const KNOWN_SCHEDULES = {
   "SQ 242 + SQ 402": {
-    outLabel: "18:00 → 05:40+1",
-    outFlightMins: 8*60+15 + 5*60+35,
-    outLayMins: 2*60+20,
-    outTotalMins: 16*60+10,
-    sinArrOut: "00:15+1",
-    sinDepOut: "02:35+1",
-    sinLayOut: "2h 20m"
+    outAir1: 8*60+15, outLay: 2*60+20, outAir2: 5*60+35, outTotal: 16*60+10,
+    sinArrOut: "00:15 (+1)", sinDepOut: "02:35 (+1)", sinLayOut: "2h 20m", delArrOut: "05:40 (+1)"
   },
   "SQ 403 + SQ 241": {
-    retLabel: "21:55 → 16:45+1",
-    retFlightMins: 5*60+45 + 7*60+30,
-    retLayMins: 1*60+5,
-    retTotalMins: 14*60+20,
-    sinArrRet: "06:10+1",
-    sinDepRet: "07:15+1",
-    sinLayRet: "1h 05m"
+    retAir1: 5*60+45, retLay: 1*60+5, retAir2: 7*60+30, retTotal: 14*60+20,
+    sinArrRet: "06:10 (+1)", sinDepRet: "07:15 (+1)", sinLayRet: "1h 05m", sydArrRet: "16:45 (+1)"
   }
 };
 
@@ -128,7 +115,7 @@ function fmtMins(m) {
   if (m === null || m === undefined || Number.isNaN(m) || m <= 0) return "—";
   const h = Math.floor(m / 60);
   const rem = Math.round(m % 60);
-  return `${h}h ${String(rem).padStart(2, "0")}m`;
+  return rem ? `${h}h ${rem}m` : `${h}h`;
 }
 
 function parseDurToMins(str) {
@@ -139,113 +126,92 @@ function parseDurToMins(str) {
   return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0);
 }
 
-function parseClockToMins(clock) {
-  const m = String(clock || "").match(/^(\d{1,2}):(\d{2})/);
-  if (!m) return null;
-  return (+m[1]) * 60 + (+m[2]);
-}
-
-function diffClockMins(arr, dep) {
-  const a = parseClockToMins(arr), d = parseClockToMins(dep);
-  if (a === null || d === null) return null;
-  let diff = d - a;
-  if (diff < 0) diff += 1440;
-  return diff;
-}
-
 function fmtShortDate(s) {
   if (!s) return "";
   const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return s;
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  return d.toLocaleDateString("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+  return d.toLocaleDateString("en-AU", { timeZone: "UTC", day: "numeric", month: "short" }).toLowerCase();
 }
 
 function daysInIndia(f) {
   const o = String(f.outboundDate || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   const r = String(f.returnDate || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!o || !r) return null;
-  const d1 = Date.UTC(+o[1], +o[2] - 1, +o[3]);
-  const d2 = Date.UTC(+r[1], +r[2] - 1, +r[3]);
-  const days = Math.round((d2 - d1) / 86400000);
+  const days = Math.round((Date.UTC(+r[1], +r[2] - 1, +r[3]) - Date.UTC(+o[1], +o[2] - 1, +o[3])) / 86400000);
   return days >= 0 ? days : null;
+}
+
+function timeBar(segments, totalMins) {
+  const denom = Math.max(totalMins || 0, segments.reduce((a, s) => a + s.mins, 0), 1);
+  return `<div class="flybar" aria-hidden="true">` + segments.map(s => {
+    const pct = Math.max(4, (s.mins / denom) * 100).toFixed(1);
+    const cls = s.wait ? ' class="wait"' : "";
+    const lbl = s.wait && pct >= 14 ? esc(s.label || "SIN") : "";
+    return `<i${cls} style="width:${pct}%" title="${esc(s.label || "")} ${fmtMins(s.mins)}">${lbl}</i>`;
+  }).join("") + `</div>`;
 }
 
 function enrichFlight(f) {
   const notes = String(f.notes || "");
   const airlineStr = String(f.airline || "");
+  const outDateStr = fmtShortDate(f.outboundDate) || "out";
+  const retDateStr = fmtShortDate(f.returnDate) || "ret";
 
-  // Extract Out / Ret times & durations from Notes
-  const outBlock = notes.match(/Out\s+([0-9:+\-–]+(?:\s*\([^)]*\))?)/i);
-  const retBlock = notes.match(/Ret\s+([0-9:+\-–]+(?:\s*\([^)]*\))?)/i);
-  const outLabel = outBlock ? outBlock[1].trim() : "";
-  const retLabel = retBlock ? retBlock[1].trim() : "";
-
-  const outDurMatch = outLabel.match(/\(([^)]+)\)/);
-  const retDurMatch = retLabel.match(/\(([^)]+)\)/);
-
-  // Extract optional SIN transit details from Notes if present, e.g. SIN 00:15-02:35 (2h 20m)
-  const sinOutArr = (notes.match(/SIN\s*arr(?:ival)?\s*([0-9:+\-–]+)/i) || [])[1] || "";
-  const sinOutDep = (notes.match(/SIN\s*dep(?:arture)?\s*([0-9:+\-–]+)/i) || [])[1] || "";
-  const sinOutLayMatch = notes.match(/Out\s*SIN\s*\(([^)]+)\)/i) || notes.match(/SIN\s*lay(?:over)?\s*([0-9hm\s]+)/i);
-
-  const sinRetArr = (notes.match(/Ret\s*SIN\s*arr\s*([0-9:+\-–]+)/i) || [])[1] || "";
-  const sinRetDep = (notes.match(/Ret\s*SIN\s*dep\s*([0-9:+\-–]+)/i) || [])[1] || "";
-
-  // Match known SQ pairs when present in airline string
   const hasOutSQ = /SQ\s*242/i.test(airlineStr) && /SQ\s*402/i.test(airlineStr);
   const hasRetSQ = /SQ\s*403/i.test(airlineStr) && /SQ\s*241/i.test(airlineStr);
-
   const kOut = hasOutSQ ? KNOWN_SCHEDULES["SQ 242 + SQ 402"] : null;
   const kRet = hasRetSQ ? KNOWN_SCHEDULES["SQ 403 + SQ 241"] : null;
 
-  const outTotalMins = parseDurToMins(outDurMatch?.[1]) ?? kOut?.outTotalMins ?? null;
-  const retTotalMins = parseDurToMins(retDurMatch?.[1]) ?? kRet?.retTotalMins ?? null;
+  const outMatch = notes.match(/Out\s+([0-9:]+)[-–]([0-9:]+(?:\+\d)?)\s*\(([^)]+)\)/i);
+  const retMatch = notes.match(/Ret\s+([0-9:]+)[-–]([0-9:]+(?:\+\d)?)\s*\(([^)]+)\)/i);
 
-  const sinArrOut = sinOutArr || kOut?.sinArrOut || "";
-  const sinDepOut = sinOutDep || kOut?.sinDepOut || "";
-  const sinLayOutMins = parseDurToMins(sinOutLayMatch?.[1]) ?? diffClockMins(sinArrOut, sinDepOut) ?? kOut?.outLayMins ?? null;
+  const outTotalMins = parseDurToMins(outMatch?.[3]) ?? kOut?.outTotal ?? null;
+  const retTotalMins = parseDurToMins(retMatch?.[3]) ?? kRet?.retTotal ?? null;
 
-  const sinArrRet = sinRetArr || kRet?.sinArrRet || "";
-  const sinDepRet = sinRetDep || kRet?.sinDepRet || "";
-  const sinLayRetMins = diffClockMins(sinArrRet, sinDepRet) ?? kRet?.retLayMins ?? null;
+  const outLayMins = kOut?.outLay ?? null;
+  const retLayMins = kRet?.retLay ?? null;
 
-  const layoverTotalMins = (sinLayOutMins !== null || sinLayRetMins !== null)
-    ? (sinLayOutMins || 0) + (sinLayRetMins || 0)
-    : null;
+  const outLine = kOut
+    ? `Syd 18:00 ${outDateStr} - sin ${kOut.sinArrOut} (layover ${kOut.sinLayOut}) sin ${kOut.sinDepOut} - del ${kOut.delArrOut}`
+    : (outMatch ? `Out ${outMatch[1]} ${outDateStr} - ${outMatch[2]} (${outMatch[3]})` : `${f.route || "Out"} · ${outDateStr}`);
 
-  const totalTimeMins = (outTotalMins !== null || retTotalMins !== null)
-    ? (outTotalMins || 0) + (retTotalMins || 0)
-    : null;
+  const retLine = kRet
+    ? `Del 21:55 ${retDateStr} - sin ${kRet.sinArrRet} (layover ${kRet.sinLayRet}) sin ${kRet.sinDepRet} - syd ${kRet.sydArrRet}`
+    : (retMatch ? `Ret ${retMatch[1]} ${retDateStr} - ${retMatch[2]} (${retMatch[3]})` : `Ret · ${retDateStr}`);
 
-  const outFlightMins = (outTotalMins !== null && sinLayOutMins !== null)
-    ? Math.max(0, outTotalMins - sinLayOutMins)
-    : (kOut?.outFlightMins ?? null);
-  const retFlightMins = (retTotalMins !== null && sinLayRetMins !== null)
-    ? Math.max(0, retTotalMins - sinLayRetMins)
-    : (kRet?.retFlightMins ?? null);
-  const flightDurationMins = (outFlightMins !== null || retFlightMins !== null)
-    ? (outFlightMins || 0) + (retFlightMins || 0)
-    : null;
+  const outSegs = kOut
+    ? [
+        { mins: kOut.outAir1, wait: false, label: "SYD-SIN" },
+        { mins: kOut.outLay, wait: true, label: `SIN ${kOut.sinLayOut}` },
+        { mins: kOut.outAir2, wait: false, label: "SIN-DEL" }
+      ]
+    : (outTotalMins ? [{ mins: outTotalMins, wait: false, label: "Out" }] : []);
 
-  const stayDays = daysInIndia(f);
+  const retSegs = kRet
+    ? [
+        { mins: kRet.retAir1, wait: false, label: "DEL-SIN" },
+        { mins: kRet.retLay, wait: true, label: `SIN ${kRet.sinLayRet}` },
+        { mins: kRet.retAir2, wait: false, label: "SIN-SYD" }
+      ]
+    : (retTotalMins ? [{ mins: retTotalMins, wait: false, label: "Ret" }] : []);
+
+  const flightDurationMins = ((kOut ? kOut.outAir1 + kOut.outAir2 : 0) + (kRet ? kRet.retAir1 + kRet.retAir2 : 0)) || null;
+  const layoverTotalMins = ((outLayMins || 0) + (retLayMins || 0)) || null;
+  const totalTimeMins = ((outTotalMins || 0) + (retTotalMins || 0)) || null;
 
   return {
     ...f,
-    outLabel: outLabel || kOut?.outLabel || "—",
-    retLabel: retLabel || kRet?.retLabel || "—",
-    sinArrOut,
-    sinDepOut,
-    sinLayOutText: sinLayOutMins !== null ? fmtMins(sinLayOutMins) : "—",
-    sinArrRet,
-    sinDepRet,
-    sinLayRetText: sinLayRetMins !== null ? fmtMins(sinLayRetMins) : "—",
+    outLine,
+    retLine,
+    outSegs,
+    retSegs,
     outTotalMins,
     retTotalMins,
     totalTimeMins,
     flightDurationMins,
     layoverTotalMins,
-    stayDays
+    stayDays: daysInIndia(f)
   };
 }
 
@@ -332,10 +298,7 @@ function renderControls() {
   $("tabs").innerHTML = [["board", "Flights"], ["history", "History"]]
     .map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${v}</button>`).join("");
 
-  if (tab !== "board") {
-    $("filters").innerHTML = "";
-    return;
-  }
+  if (tab !== "board") { $("filters").innerHTML = ""; return; }
 
   const routes = ["ALL", ...new Set(latest.map(f => f.route).filter(Boolean))];
   $("filters").innerHTML = `
@@ -356,12 +319,6 @@ function renderControls() {
   `;
 }
 
-function sortVal(f) {
-  const v = f[sort];
-  if (v === null || v === undefined || v === "") return Infinity;
-  return v;
-}
-
 function renderBoard() {
   const priced = latest.filter(f => f.latestPrice !== null);
   const minPrice = priced.length ? Math.min(...priced.map(f => f.latestPrice)) : null;
@@ -369,30 +326,23 @@ function renderBoard() {
   const list = latest
     .filter(f => routeFilter === "ALL" || f.route === routeFilter)
     .sort((a, b) => {
-      const va = sortVal(a), vb = sortVal(b);
+      const va = a[sort] ?? Infinity, vb = b[sort] ?? Infinity;
       if (typeof va === "string") return (asc ? 1 : -1) * va.localeCompare(String(vb));
       return (asc ? 1 : -1) * (va - vb);
     });
 
   if (!list.length) {
-    $("view").innerHTML = `
-      <div class="card">
-        <b>No tracked flights yet</b>
-        <p class="mute" style="margin:6px 0 0">Add a row to <b>Latest Fares</b> or label a Google Flights alert email with <code>FlightAlerts</code>.</p>
-      </div>`;
+    $("view").innerHTML = `<div class="card"><b>No tracked flights yet</b></div>`;
     return;
   }
 
   $("view").innerHTML = list.map(f => {
     const isBest = minPrice !== null && f.latestPrice === minPrice;
     const ch = f.priceChange;
-    const chText = ch === null ? "Baseline"
-      : ch === 0 ? "No change"
-      : (ch < 0 ? "↓ " : "↑ ") + money(Math.abs(ch));
+    const chText = ch === null ? "Baseline" : ch === 0 ? "No change" : (ch < 0 ? "↓ " : "↑ ") + money(Math.abs(ch));
     const chClass = ch < 0 ? "good" : ch > 0 ? "bad" : "mute";
     const pax = f.passengers || 4;
     const perPax = f.latestPrice !== null ? money(f.latestPrice / pax) + " ea" : "";
-
     const itemHist = history.filter(h => (f.alertId && h.alertId === f.alertId) || (!f.alertId && h.route === f.route))
       .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
 
@@ -400,45 +350,37 @@ function renderBoard() {
       <details class="card${isBest ? " best" : ""}">
         <summary>
           <div class="row">
-            <div>
-              <span class="price">${money(f.latestPrice)}</span>
-              ${perPax ? `<span class="mute" style="margin-left:6px">${esc(perPax)}</span>` : ""}
-            </div>
+            <div><span class="price">${money(f.latestPrice)}</span> <span class="mute">${esc(perPax)}</span></div>
             <span class="${chClass}" style="font-weight:700;font-size:12px">${chText}</span>
           </div>
           <div class="route-title">${esc(f.route || "Route")}${f.airline ? ` <span class="mute" style="font-weight:400">· ${esc(f.airline)}</span>` : ""}</div>
           <div class="leg-box">
-            <div class="leg-line"><b>Out · ${esc(fmtShortDate(f.outboundDate) || "—")}</b><span>${esc(f.outLabel)}</span></div>
-            <div class="sin-box">
-              <div class="sin-row"><span>Going SIN</span><b>${esc(f.sinArrOut || "—")} arr · ${esc(f.sinDepOut || "—")} dep (${esc(f.sinLayOutText)} layover)</b></div>
-              <div class="sin-row"><span>Return SIN</span><b>${esc(f.sinArrRet || "—")} arr · ${esc(f.sinDepRet || "—")} dep (${esc(f.sinLayRetText)} layover)</b></div>
+            <div>
+              <div class="leg-chain">${esc(f.outLine)}</div>
+              ${f.outSegs.length ? timeBar(f.outSegs, f.outTotalMins) : ""}
             </div>
-            <div class="leg-line"><b>Ret · ${esc(fmtShortDate(f.returnDate) || "—")}</b><span>${esc(f.retLabel)}</span></div>
+            <div>
+              <div class="leg-chain">${esc(f.retLine)}</div>
+              ${f.retSegs.length ? timeBar(f.retSegs, f.retTotalMins) : ""}
+            </div>
           </div>
           <div class="meta-row">
             <span class="pill">${pax} pax</span>
-            ${f.stayDays !== null ? `<span class="pill">${f.stayDays}d in India</span>` : ""}
+            ${f.stayDays !== null ? `<span class="pill">${f.stayDays}d India</span>` : ""}
             ${f.totalTimeMins !== null ? `<span class="pill">Total ${fmtMins(f.totalTimeMins)}</span>` : ""}
             ${f.lowestPrice !== null ? `<span class="pill good">Low ${money(f.lowestPrice)}</span>` : ""}
-            ${f.link ? `<a class="pill" href="${esc(f.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open alert ↗</a>` : ""}
+            ${f.link ? `<a class="pill" href="${esc(f.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Alert ↗</a>` : ""}
           </div>
           <div class="tap-hint">Tap for details &amp; history ▾</div>
         </summary>
         <div class="details-box">
-          <div class="kv"><span>Total Elapsed (Out+Ret)</span><span>${fmtMins(f.totalTimeMins)}</span></div>
+          <div class="kv"><span>Total Elapsed</span><span>${fmtMins(f.totalTimeMins)}</span></div>
           <div class="kv"><span>Flight Duration (Air)</span><span>${fmtMins(f.flightDurationMins)}</span></div>
-          <div class="kv"><span>Layover Duration (SIN)</span><span>${fmtMins(f.layoverTotalMins)}</span></div>
-          <div class="kv"><span>Days in India</span><span>${f.stayDays !== null ? f.stayDays + " days" : "—"}</span></div>
+          <div class="kv"><span>Layover Duration</span><span>${fmtMins(f.layoverTotalMins)}</span></div>
           <div class="kv"><span>Alert ID</span><span>${esc(f.alertId || "—")}</span></div>
-          <div class="kv"><span>Previous Price</span><span>${money(f.previousPrice)}</span></div>
           <div class="kv"><span>Last Updated</span><span>${esc(f.lastUpdated || "—")}</span></div>
-          ${f.notes ? `<div class="kv"><span>Notes</span><span style="text-align:right">${esc(f.notes)}</span></div>` : ""}
           <h3>Alert History (${itemHist.length})</h3>
-          ${itemHist.length ? `
-            <table>
-              ${itemHist.slice(0, 15).map(h => `<tr><td>${esc(h.timestamp)}</td><td class="mute">${esc(h.source || h.notes)}</td><td><b>${money(h.price)}</b></td></tr>`).join("")}
-            </table>
-          ` : `<div class="mute">No history rows logged yet.</div>`}
+          ${itemHist.length ? `<table>${itemHist.slice(0, 15).map(h => `<tr><td>${esc(h.timestamp)}</td><td class="mute">${esc(h.source || h.notes)}</td><td><b>${money(h.price)}</b></td></tr>`).join("")}</table>` : `<div class="mute">No history rows yet.</div>`}
         </div>
       </details>
     `;
@@ -448,11 +390,9 @@ function renderBoard() {
 function renderHistory() {
   const keys = [...new Set(history.map(h => h.alertId || h.route).filter(Boolean))];
   if (shownIds === null) shownIds = new Set(keys.slice(0, 5));
-
   const color = i => `hsl(${(150 + i * 67) % 360} 75% 60%)`;
   const activeKeys = keys.filter(k => shownIds.has(k));
-  const filteredLog = history
-    .filter(h => !activeKeys.length || shownIds.has(h.alertId || h.route))
+  const filteredLog = history.filter(h => !activeKeys.length || shownIds.has(h.alertId || h.route))
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
 
   $("view").innerHTML = `
@@ -460,44 +400,19 @@ function renderHistory() {
       <div class="row"><b>Price History</b><span class="mute">${history.length} entries</span></div>
       <div style="height:240px;margin-top:8px"><canvas id="chart"></canvas></div>
     </div>
-    ${keys.length ? `
-      <div class="card">
-        <div class="row"><b>Series (${activeKeys.length}/${keys.length})</b><span><button data-set="all">All</button> <button data-set="top">Top 5</button></span></div>
-        ${keys.map((k, i) => {
-          const pts = history.filter(h => (h.alertId || h.route) === k);
-          const last = pts.length ? pts[pts.length - 1].price : null;
-          return `<div class="chip${shownIds.has(k) ? "" : " off"}">
-            <span class="dot" style="background:${color(i)}"></span>
-            <button data-flip="${esc(k)}"><span>${esc(k)}</span><span>${money(last)}</span></button>
-            <button data-only="${esc(k)}">Only</button>
-          </div>`;
-        }).join("")}
-      </div>
-    ` : ""}
+    ${keys.length ? `<div class="card"><div class="row"><b>Series (${activeKeys.length}/${keys.length})</b><span><button data-set="all">All</button> <button data-set="top">Top 5</button></span></div>${keys.map((k, i) => {
+      const pts = history.filter(h => (h.alertId || h.route) === k);
+      const last = pts.length ? pts[pts.length - 1].price : null;
+      return `<div class="chip${shownIds.has(k) ? "" : " off"}"><span class="dot" style="background:${color(i)}"></span><button data-flip="${esc(k)}"><span>${esc(k)}</span><span>${money(last)}</span></button><button data-only="${esc(k)}">Only</button></div>`;
+    }).join("")}</div>` : ""}
     <div class="card">
       <b>History Log</b>
-      ${filteredLog.length ? `
-        <table style="margin-top:6px">
-          <thead><tr><th>Date</th><th>Alert</th><th>Source</th><th>Price</th></tr></thead>
-          <tbody>
-            ${filteredLog.slice(0, logLimit).map(h => `
-              <tr>
-                <td>${esc(h.timestamp)}</td>
-                <td>${esc(h.alertId || h.route)}</td>
-                <td class="mute">${esc(h.source || "—")}</td>
-                <td><b>${money(h.price)}</b></td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-        ${filteredLog.length > logLimit ? `<button data-more="1" style="margin-top:10px">Show more</button>` : ""}
-      ` : `<p class="mute" style="margin:6px 0 0">No history entries yet.</p>`}
+      ${filteredLog.length ? `<table style="margin-top:6px"><thead><tr><th>Date</th><th>Alert</th><th>Source</th><th>Price</th></tr></thead><tbody>${filteredLog.slice(0, logLimit).map(h => `<tr><td>${esc(h.timestamp)}</td><td>${esc(h.alertId || h.route)}</td><td class="mute">${esc(h.source || "—")}</td><td><b>${money(h.price)}</b></td></tr>`).join("")}</tbody></table>${filteredLog.length > logLimit ? `<button data-more="1" style="margin-top:10px">Show more</button>` : ""}` : `<p class="mute">No history entries yet.</p>`}
     </div>
   `;
 
   if (chart) chart.destroy();
   if (!window.Chart || !history.length || !activeKeys.length) return;
-
   const labels = [...new Set(history.filter(h => shownIds.has(h.alertId || h.route)).map(h => h.timestamp.slice(0, 10)))].sort();
   chart = new Chart($("chart"), {
     type: "line",
@@ -507,41 +422,18 @@ function renderHistory() {
         const idx = keys.indexOf(k);
         const byDay = new Map();
         history.filter(h => (h.alertId || h.route) === k).forEach(h => byDay.set(h.timestamp.slice(0, 10), h.price));
-        return {
-          label: k,
-          data: labels.map(d => byDay.get(d) ?? null),
-          borderColor: color(idx),
-          backgroundColor: color(idx),
-          spanGaps: true,
-          pointRadius: 4,
-          tension: 0.2
-        };
+        return { label: k, data: labels.map(d => byDay.get(d) ?? null), borderColor: color(idx), backgroundColor: color(idx), spanGaps: true, pointRadius: 4, tension: 0.2 };
       })
     },
-    options: {
-      maintainAspectRatio: false,
-      animation: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${money(ctx.parsed.y)}` } }
-      },
-      scales: {
-        x: { ticks: { color: "#a1a1aa" }, grid: { color: "#27272a" } },
-        y: { ticks: { color: "#a1a1aa", callback: v => money(v) }, grid: { color: "#2f2f35" } }
-      }
-    }
+    options: { maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${money(ctx.parsed.y)}` } } }, scales: { x: { ticks: { color: "#a1a1aa" }, grid: { color: "#27272a" } }, y: { ticks: { color: "#a1a1aa", callback: v => money(v) }, grid: { color: "#2f2f35" } } } }
   });
 }
 
-function render() {
-  renderStats();
-  renderControls();
-  tab === "board" ? renderBoard() : renderHistory();
-}
+function render() { renderStats(); renderControls(); tab === "board" ? renderBoard() : renderHistory(); }
 
 document.addEventListener("change", e => {
   if (e.target.id === "routeSel") { routeFilter = e.target.value; render(); }
-  if (e.target.id === "sortSel") { sort = e.target.value; asc = sort !== "outboundDate" ? true : true; render(); }
+  if (e.target.id === "sortSel") { sort = e.target.value; asc = true; render(); }
 });
 
 document.addEventListener("click", e => {
@@ -564,10 +456,7 @@ document.addEventListener("click", e => {
 async function loadData() {
   $("status").textContent = "Loading…";
   try {
-    const [latestRes, histRes] = await Promise.all([
-      fetch(gvizUrl(LATEST_TAB), { cache: "no-store" }),
-      fetch(gvizUrl(HISTORY_TAB), { cache: "no-store" })
-    ]);
+    const [latestRes, histRes] = await Promise.all([fetch(gvizUrl(LATEST_TAB), { cache: "no-store" }), fetch(gvizUrl(HISTORY_TAB), { cache: "no-store" })]);
     if (!latestRes.ok || !histRes.ok) throw new Error("Check Sheet sharing (Anyone with link: Viewer).");
     const [latestText, histText] = await Promise.all([latestRes.text(), histRes.text()]);
     latest = mapLatest(parseGviz(latestText));
