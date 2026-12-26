@@ -113,6 +113,18 @@ const KNOWN_SCHEDULES = {
     outAir: 8*60+15 + 5*60+35,
     outLay: 2*60+20
   },
+  "SQ 212 + SQ 406": {
+    outTotal: 17*60+10,
+    outCells: [
+      { d: "3 Jul", p: "Syd", t: "07:25", lay: false },
+      { d: "3 Jul", p: "Sin", t: "13:50", lay: false },
+      { d: "2h 55m", p: "layover", t: "2h 55m", lay: true },
+      { d: "3 Jul", p: "Sin", t: "16:45", lay: false },
+      { d: "3 Jul", p: "Del", t: "20:05", lay: false }
+    ],
+    outAir: 8*60+25 + 5*60+50,
+    outLay: 2*60+55
+  },
   "SQ 403 + SQ 241": {
     retTotal: 14*60+20,
     retCells: [
@@ -163,18 +175,31 @@ function daysInIndia(f) {
   return days >= 0 ? days : null;
 }
 
-function parseCellsFromNotes(notes, prefix, baseDate, isReturn) {
-  // Optional compact format in Notes:
-  // OutChain: Syd 18:00 -> Sin 00:15 (+1) [2h 20m] Sin 02:35 (+1) -> Del 05:40 (+1)
+function parseDurToMins(str) {
+  if (!str) return null;
+  const h = str.match(/(\d+)\s*h/i);
+  const m = str.match(/(\d+)\s*m/i);
+  if (!h && !m) return null;
+  return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0);
+}
+
+function parseClockMins(clock) {
+  const m = String(clock || "").match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  return (+m[1]) * 60 + (+m[2]);
+}
+
+function parseChainMeta(notes, prefix, baseDate) {
   const re = new RegExp(prefix + "Chain:\s*([^|]+)", "i");
   const m = String(notes || "").match(re);
   if (!m) return null;
-  const parts = m[1].trim().split(/\s+->\s+|\s+/);
-  const layM = m[1].match(/\[([^\]]+)\]/);
+  const raw = m[1].trim();
+  const layM = raw.match(/\[([^\]]+)\]/);
   const layStr = layM ? layM[1].trim() : "layover";
-  const tokens = m[1].replace(/\[[^\]]+\]/, " LAY ").trim().split(/\s+/);
-  // Expect: P1 T1 P2 T2 (+d) LAY P3 T3 (+d) P4 T4 (+d)
+  const layMins = parseDurToMins(layStr);
+  const tokens = raw.replace(/\[[^\]]+\]/, " LAY ").trim().split(/\s+/);
   const items = [];
+  const segPts = [];
   let i = 0;
   while (i < tokens.length && items.length < 5) {
     if (tokens[i] === "LAY") {
@@ -184,14 +209,23 @@ function parseCellsFromNotes(notes, prefix, baseDate, isReturn) {
     }
     const p = tokens[i++] || "";
     const t = tokens[i++] || "";
-    let dOff = isReturn ? 0 : 0;
+    let dOff = 0;
     if (tokens[i] && /^\(\+?\d+\)$/.test(tokens[i])) {
       dOff = parseInt(tokens[i].replace(/[^0-9-]/g, ""), 10) || 0;
       i += 1;
     }
     items.push({ d: addDaysLabel(baseDate, dOff) || fmtDayMonth(baseDate), p, t, lay: false });
+    const mins = parseClockMins(t);
+    if (mins !== null) segPts.push(mins + dOff * 1440);
   }
-  return items.length >= 2 ? items : null;
+  let airMins = null;
+  if (segPts.length >= 4) {
+    const leg1 = Math.max(0, segPts[1] - segPts[0]);
+    const leg2 = Math.max(0, segPts[3] - segPts[2]);
+    airMins = leg1 + leg2;
+  }
+  const totalMins = (airMins !== null || layMins !== null) ? (airMins || 0) + (layMins || 0) : null;
+  return items.length >= 2 ? { items, airMins, layMins, totalMins } : null;
 }
 
 function renderStrip(title, totalLabel, cells) {
@@ -217,27 +251,38 @@ function enrichFlight(f) {
   const notes = String(f.notes || "");
   const airlineStr = String(f.airline || "");
 
-  const hasOutSQ = /SQ\s*242/i.test(airlineStr) && /SQ\s*402/i.test(airlineStr);
-  const hasRetSQ = /SQ\s*403/i.test(airlineStr) && /SQ\s*241/i.test(airlineStr);
-  const kOut = hasOutSQ ? KNOWN_SCHEDULES["SQ 242 + SQ 402"] : null;
-  const kRet = hasRetSQ ? KNOWN_SCHEDULES["SQ 403 + SQ 241"] : null;
+  const outKey = (/SQ\s*242/i.test(airlineStr) && /SQ\s*402/i.test(airlineStr))
+    ? "SQ 242 + SQ 402"
+    : ((/SQ\s*212/i.test(airlineStr) && /SQ\s*406/i.test(airlineStr)) ? "SQ 212 + SQ 406" : null);
+  const retKey = (/SQ\s*403/i.test(airlineStr) && /SQ\s*241/i.test(airlineStr)) ? "SQ 403 + SQ 241" : null;
 
-  const outCells = parseCellsFromNotes(notes, "Out", f.outboundDate, false) || (kOut ? kOut.outCells.map((c, idx) => {
+  const kOut = outKey ? KNOWN_SCHEDULES[outKey] : null;
+  const kRet = retKey ? KNOWN_SCHEDULES[retKey] : null;
+
+  const outMeta = parseChainMeta(notes, "Out", f.outboundDate);
+  const retMeta = parseChainMeta(notes, "Ret", f.returnDate);
+
+  const outCells = outMeta?.items || (kOut ? kOut.outCells.map((c, idx) => {
     if (c.lay) return c;
-    const off = idx === 0 ? 0 : 1;
+    const off = outKey === "SQ 242 + SQ 402" ? (idx === 0 ? 0 : 1) : 0;
     return { ...c, d: addDaysLabel(f.outboundDate, off) || c.d };
   }) : null);
 
-  const retCells = parseCellsFromNotes(notes, "Ret", f.returnDate, true) || (kRet ? kRet.retCells.map((c, idx) => {
+  const retCells = retMeta?.items || (kRet ? kRet.retCells.map((c, idx) => {
     if (c.lay) return c;
     const off = idx === 0 ? 0 : 1;
     return { ...c, d: addDaysLabel(f.returnDate, off) || c.d };
   }) : null);
 
-  const outTotalMins = kOut ? kOut.outTotal : null;
-  const retTotalMins = kRet ? kRet.retTotal : null;
-  const flightDurationMins = ((kOut ? kOut.outAir : 0) + (kRet ? kRet.retAir : 0)) || null;
-  const layoverTotalMins = ((kOut ? kOut.outLay : 0) + (kRet ? kRet.retLay : 0)) || null;
+  const outTotalMins = outMeta?.totalMins ?? kOut?.outTotal ?? null;
+  const retTotalMins = retMeta?.totalMins ?? kRet?.retTotal ?? null;
+  const outAir = outMeta?.airMins ?? kOut?.outAir ?? null;
+  const retAir = retMeta?.airMins ?? kRet?.retAir ?? null;
+  const outLay = outMeta?.layMins ?? kOut?.outLay ?? null;
+  const retLay = retMeta?.layMins ?? kRet?.retLay ?? null;
+
+  const flightDurationMins = ((outAir || 0) + (retAir || 0)) || null;
+  const layoverTotalMins = ((outLay || 0) + (retLay || 0)) || null;
   const totalTimeMins = ((outTotalMins || 0) + (retTotalMins || 0)) || null;
 
   return {
