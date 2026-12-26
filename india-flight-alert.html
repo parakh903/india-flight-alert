@@ -189,6 +189,11 @@ function parseClockMins(clock) {
   return (+m[1]) * 60 + (+m[2]);
 }
 
+function cellClockMins(cells, index) {
+  const t = cells?.[index]?.t;
+  return parseClockMins(t);
+}
+
 function parseChainMeta(notes, prefix, baseDate) {
   const re = new RegExp(prefix + "Chain:\s*([^|]+)", "i");
   const m = String(notes || "").match(re);
@@ -294,6 +299,10 @@ function enrichFlight(f) {
     totalTimeMins,
     flightDurationMins,
     layoverTotalMins,
+    sydDepMins: cellClockMins(outCells, 0),
+    delArrMins: cellClockMins(outCells, outCells ? outCells.length - 1 : -1),
+    delDepMins: cellClockMins(retCells, 0),
+    sydArrMins: cellClockMins(retCells, retCells ? retCells.length - 1 : -1),
     stayDays: daysInIndia(f)
   };
 }
@@ -397,6 +406,10 @@ function renderControls() {
       <option value="lowestPrice"${sort === "lowestPrice" ? " selected" : ""}>Sort: Lowest price</option>
       <option value="priceChange"${sort === "priceChange" ? " selected" : ""}>Sort: Price change</option>
       <option value="outboundDate"${sort === "outboundDate" ? " selected" : ""}>Sort: Outbound date</option>
+      <option value="sydDepMins"${sort === "sydDepMins" ? " selected" : ""}>Sort: SYD depart time</option>
+      <option value="delArrMins"${sort === "delArrMins" ? " selected" : ""}>Sort: DEL arrive time</option>
+      <option value="delDepMins"${sort === "delDepMins" ? " selected" : ""}>Sort: DEL depart time</option>
+      <option value="sydArrMins"${sort === "sydArrMins" ? " selected" : ""}>Sort: SYD arrive time</option>
     </select>
     <button id="dirBtn" title="Toggle sort direction">${asc ? "↑" : "↓"}</button>
   `;
